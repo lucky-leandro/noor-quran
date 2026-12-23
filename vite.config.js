@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: process.env.GITHUB_ACTIONS === 'true' ? '/noor_quran/' : '/',
+  base: process.env.GITHUB_ACTIONS === 'true' ? '/noor-quran/' : '/',
 })
