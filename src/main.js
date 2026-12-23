@@ -274,9 +274,48 @@ async function fetchSurahs() {
   document.querySelector('#chapter-total').textContent = `${state.surahs.length} chapters`
 }
 
-async function loadSurah(number, focusVerse = 1, autoplay = false) {
+function historyEntry(page, data = {}) {
+  return { page, ...data }
+}
+
+function replaceHistoryState(page, data = {}) {
+  const entry = historyEntry(page, data)
+  window.history.replaceState({ noor: entry }, '', `#${page}`)
+}
+
+function pushHistoryState(page, data = {}) {
+  const entry = historyEntry(page, data)
+  const current = window.history.state?.noor
+  if (JSON.stringify(current) === JSON.stringify(entry)) return
+  window.history.pushState({ noor: entry }, '', `#${page}`)
+}
+
+function restoreHistoryState(entry) {
+  if (!entry) {
+    state.page = 'home'
+    renderSidebar()
+    renderReader()
+    renderPlayer()
+    return
+  }
+
+  if (entry.page === 'reader') {
+    loadSurah(entry.surah, entry.ayah, false, false)
+    return
+  }
+
+  state.page = entry.page
+  closeMobileNav()
+  renderSidebar()
+  renderReader()
+  renderPlayer()
+  if (entry.page === 'tools' && entry.target) openWorshipShortcut(entry.target)
+}
+
+async function loadSurah(number, focusVerse = 1, autoplay = false, recordHistory = true) {
   const requestId = ++state.requestId
   state.page = 'reader'
+  if (recordHistory) pushHistoryState('reader', { surah: number, ayah: focusVerse })
   state.loading = true
   state.error = ''
   state.offlineNotice = ''
@@ -743,6 +782,8 @@ function updateNetworkStatus() {
 }
 
 renderShell()
+replaceHistoryState('home')
+window.addEventListener('popstate', (event) => restoreHistoryState(event.state?.noor))
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]')
@@ -752,6 +793,7 @@ document.addEventListener('click', (event) => {
     event.preventDefault()
     state.page = 'home'
     state.navView = 'chapters'
+    pushHistoryState('home')
     document.querySelector('#chapter-search').value = ''
     closeMobileNav()
     renderSidebar()
@@ -760,6 +802,7 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'tools') {
     state.page = 'tools'
+    pushHistoryState('tools', { target: button.dataset.toolsTarget })
     closeMobileNav()
     renderReader()
     renderPlayer()
@@ -767,6 +810,7 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'browse-surahs') {
     state.page = 'surahs'
+    pushHistoryState('surahs')
     state.surahQuery = ''
     closeMobileNav()
     renderReader()
@@ -774,6 +818,7 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'search-quran') {
     state.page = 'search'
+    pushHistoryState('search')
     state.searchQuery = ''
     state.searchResults = []
     state.searchStatus = ''
@@ -784,6 +829,7 @@ document.addEventListener('click', (event) => {
   if (action === 'search-result') loadSurah(Number(button.dataset.surah), Number(button.dataset.ayah))
   if (action === 'back-surahs') {
     state.page = 'surahs'
+    pushHistoryState('surahs')
     renderReader()
     renderPlayer()
   }
@@ -824,7 +870,7 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'previous-surah') moveSurah(-1)
   if (action === 'next-surah') moveSurah(1)
-  if (action === 'retry') loadSurah(state.selectedSurah, state.activeVerse)
+  if (action === 'retry') loadSurah(state.selectedSurah, state.activeVerse, false, false)
   if (action === 'mobile-nav') {
     state.mobileNavOpen = !state.mobileNavOpen
     document.body.classList.toggle('nav-open', state.mobileNavOpen)
@@ -901,7 +947,7 @@ document.querySelector('#translation-select').addEventListener('change', (event)
   state.translation = event.target.value
   localStorage.setItem(STORAGE.translation, state.translation)
   if (state.page === 'search') runQuranSearch()
-  else loadSurah(state.selectedSurah, state.activeVerse)
+  else loadSurah(state.selectedSurah, state.activeVerse, false, false)
 })
 document.querySelector('#tafsir-select').addEventListener('change', (event) => {
   state.tafsirEdition = event.target.value
@@ -914,7 +960,7 @@ document.querySelector('#tafsir-select').addEventListener('change', (event) => {
 document.querySelector('#reciter-select').addEventListener('change', (event) => {
   state.reciter = event.target.value
   localStorage.setItem(STORAGE.reciter, state.reciter)
-  loadSurah(state.selectedSurah, state.activeVerse)
+  loadSurah(state.selectedSurah, state.activeVerse, false, false)
 })
 document.querySelector('#speed-select').addEventListener('change', (event) => {
   audio.playbackRate = Number(event.target.value)
